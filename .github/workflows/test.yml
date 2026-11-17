@@ -40,6 +40,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+      # The patched rdt-cli maps-lists installs for Reddit research; its own offline tests.
+      - name: vendored rdt-cli tests (Linux)
+        if: runner.os == 'Linux'
+        uses: astral-sh/setup-uv@v6
+      - if: runner.os == 'Linux'
+        working-directory: vendor/rdt-cli
+        run: uv run --python 3.12 --with pytest --with-editable . pytest -q
+
       - name: Start a display (Linux)
         if: runner.os == 'Linux'
         run: |

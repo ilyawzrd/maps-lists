@@ -2,12 +2,13 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { readConfig, updateConfig } from "./chrome-check.js";
 import { which as whichBin } from "./platform.js";
 
 /**
- * Optional Reddit reader for maps-lists:research, through rdt-cli (pinned) installed with uv. Reddit
+ * Optional Reddit reader for maps-lists:research, through rdt-cli installed with uv from the patched
+ * copy in vendor/rdt-cli (upstream stopped merging fixes; PyPI's 0.4.1 can't search). Reddit
  * blocks anonymous reads, so it runs on the user's own Reddit login, taken from their browser by
  * `rdt login` (macOS asks for Keychain access once). Only search and read are reachable from here:
  * rdt can also vote, save, subscribe and comment, and this wrapper has no path to any of those.
@@ -26,7 +27,9 @@ import { which as whichBin } from "./platform.js";
  * user's Reddit session.
  */
 
-export const RDT_VERSION = "0.4.1";
+/** The vendored copy's version: an install reporting anything else (PyPI's 0.4.1) gets replaced. */
+export const RDT_VERSION = "0.4.2+maps.1";
+export const RDT_DIR = fileURLToPath(new URL("../vendor/rdt-cli", import.meta.url));
 
 const UV_DIRS = [path.join(os.homedir(), ".local/bin"), path.join(os.homedir(), ".cargo/bin"), "/opt/homebrew/bin", "/usr/local/bin"];
 
@@ -38,7 +41,7 @@ export function findUv(dirs = UV_DIRS, which = onPath): string | undefined {
   return which("uv") ?? dirs.map((d) => path.join(d, `uv${EXE}`)).find((p) => existsSync(p));
 }
 
-function rdtBin(uv: string): string | undefined {
+function installedBin(uv: string): string | undefined {
   try {
     const dir = execFileSync(uv, ["tool", "dir", "--bin"], { encoding: "utf8" }).trim();
     const bin = path.join(dir, `rdt${EXE}`);
@@ -46,6 +49,30 @@ function rdtBin(uv: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Click's `rdt --version` line ("rdt, version 0.4.2+maps.1") → the version. */
+export function parseVersion(out: string): string | undefined {
+  return out.match(/version\s+(\S+)/)?.[1];
+}
+
+function installRdt(uv: string): number {
+  // --reinstall rebuilds from the folder; --force takes over an `rdt` left by a PyPI install.
+  const r = spawnSync(uv, ["tool", "install", "--force", "--reinstall", RDT_DIR], { stdio: ["ignore", 2, 2] });
+  return r.status ?? 1;
+}
+
+/**
+ * The installed rdt, replaced first by the vendored copy when it reports another version. The saved
+ * login (~/.config/rdt-cli/) lives outside the tool, so it survives the reinstall.
+ */
+function rdtBin(uv: string): string | undefined {
+  const bin = installedBin(uv);
+  if (!bin) return undefined;
+  const v = parseVersion(spawnSync(bin, ["--version"], { encoding: "utf8" }).stdout ?? "");
+  if (v === RDT_VERSION) return bin;
+  console.error(`Updating rdt-cli ${v ?? "(unknown)"} to maps-lists' patched ${RDT_VERSION}…`);
+  return installRdt(uv) === 0 ? installedBin(uv) : bin;
 }
 
 /** The post id from a bare id, a reddit.com/…/comments/<id>/… link, or a redd.it/<id> link. */
@@ -100,13 +127,34 @@ export function compactSearch(json: string): string {
 
 type Listing = { data?: { children?: { kind: string; data: Record<string, unknown> }[] } };
 
-/** rdt `read --json` (Reddit's [post listing, comment listing]) → post, flat comments, unloaded count. */
+type RdtComment = { body?: string; score?: number; created_utc?: number; more_count?: number; replies?: RdtComment[] };
+
+/**
+ * rdt `read --json` → post, flat comments, unloaded count. 0.4.1 gives Reddit's raw [post listing,
+ * comment listing]; the vendored 0.4.2 gives parsed `{post, comments: [{body, replies…}], more_count}`.
+ * Either way only text, scores, dates and depth are copied (no `author`).
+ */
 export function compactThread(json: string): string {
   const env = JSON.parse(json);
-  if (!env.ok || !Array.isArray(env.data)) return JSON.stringify(env);
-  const [postListing, commentListing] = env.data as Listing[];
   const comments: { score: unknown; depth: number; date?: string; text: string }[] = [];
   let more = 0;
+  if (env.ok && Array.isArray(env.data?.comments)) {
+    const walk = (list: RdtComment[] | undefined, depth: number) => {
+      for (const c of list ?? []) {
+        more += Number(c.more_count ?? 0);
+        comments.push({ score: c.score, depth, date: day(c.created_utc), text: clip(c.body) });
+        walk(c.replies, depth + 1);
+      }
+    };
+    walk(env.data.comments, 0);
+    more += Number(env.data.more_count ?? 0);
+    const p = env.data.post as RawPost | undefined;
+    return JSON.stringify({ ok: true, post: p && post(p), comments, more });
+  }
+  if (!env.ok) return JSON.stringify(env);
+  // A shape neither version gives could carry usernames: refuse it rather than pass it through.
+  if (!Array.isArray(env.data)) throw new Error("unknown read shape");
+  const [postListing, commentListing] = env.data as Listing[];
   const walk = (l: Listing | "" | undefined, depth: number) => {
     for (const ch of (l && l.data?.children) || []) {
       if (ch.kind === "more") more += Number(ch.data.count ?? 0);
@@ -170,8 +218,7 @@ function setup(): number {
     }
   }
   console.error(`Installing rdt-cli ${RDT_VERSION} (uv fetches its own Python if needed)…`);
-  const r = spawnSync(uv, ["tool", "install", `rdt-cli==${RDT_VERSION}`], { stdio: ["ignore", 2, 2] });
-  return r.status ?? 1;
+  return installRdt(uv);
 }
 
 /** Runs rdt and prints its JSON through `shape`; returns rdt's exit code. */
@@ -187,7 +234,8 @@ function rdt(args: string[], shape: (json: string) => string): number {
   try {
     console.log(shape(r.stdout));
   } catch {
-    console.log(JSON.stringify({ ok: false, error: { code: "bad_output", message: clip(r.stdout, 300) } }));
+    // Not rdt's raw text: it can hold usernames (or, for a search Listing, the session's modhash).
+    console.log(JSON.stringify({ ok: false, error: { code: "bad_output", message: `unexpected rdt output (${r.stdout.length} bytes, exit ${r.status})` } }));
     return 1;
   }
   return r.status ?? 1;

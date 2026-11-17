@@ -88,7 +88,8 @@ review snippets and Telegram as a primary source.
 
 **Reddit threads (optional).** Reddit blocks anonymous reads, so by default the research only sees
 Reddit through search snippets. The first research asks whether you have a Reddit account; only
-with one can it read whole threads. Yes installs [rdt-cli](https://github.com/public-clis/rdt-cli) (pinned) with
+with one can it read whole threads. Yes installs a patched copy of [rdt-cli](https://github.com/public-clis/rdt-cli)
+that ships with maps-lists (`vendor/rdt-cli`, Apache-2.0; its README lists the fixes) with
 [uv](https://docs.astral.sh/uv/), which brings its own Python, about 50 MB once, and signs in with
 your Reddit login from your browser: macOS asks once whether `rdt` may use "Chrome Safe Storage"
 (Linux may ask to unlock the keyring; on Windows, uv comes from Astral's PowerShell installer, and
@@ -99,8 +100,9 @@ You need to be signed in to reddit.com in your browser. Claude reaches it only t
 comment). No (or no account) means snippets, and it doesn't ask again (`maps-lists reddit on` brings the
 question back). The login is stored in `~/.config/rdt-cli/`; `rdt logout` removes it. When Reddit
 rejects that stored login, `maps-lists reddit login` drops it and takes a fresh one from the browser.
-When Reddit refuses search (it did in Oct 2026) but threads still open, research finds the threads
-with `site:reddit.com` web searches and reads those.
+When Reddit refuses search (`search.json` has answered 403 since Oct 2026; the patched copy falls
+back to `api.reddit.com`) but threads still open, research finds the threads with
+`site:reddit.com` web searches and reads those.
 Reddit's terms don't allow automated reading, and this uses your own login, so you use it at your own risk.
 
 ### Adding places you name

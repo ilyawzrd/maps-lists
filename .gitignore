@@ -27,3 +27,8 @@ ui-check/
 PRODUCT.md
 DESIGN.md
 .impeccable/
+
+# Python caches from vendor/rdt-cli
+__pycache__/
+.venv/
+vendor/rdt-cli/uv.lock
