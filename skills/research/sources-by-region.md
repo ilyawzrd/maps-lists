@@ -10,6 +10,19 @@ A region not listed here uses the general sources only.
   Retty. Tabelog scores are compressed: 3.5+ is very good, 4.0+ is rare, 3.0–3.4 is ordinary, so
   never read them like Google stars. Reddit and Google ratings are weak signals here. Search in
   Japanese («<area> <category> 食べログ», «百名店 <genre>»).
+  - **Telegram, as a second opinion after Tabelog:** these channels mostly show what visitors
+    like, not what locals think. Search inside them with `https://t.me/s/<channel>?q=<word>`, in
+    Russian for the first four:
+    - `wrenjapan`: ramen, sushi and cafés, often recommended by its readers
+    - `ryubabajp`: cafés, new openings, neighbourhood routes
+    - `lesendrella_travels`: lists of places by dish and area
+    - `idubeguedu`: bars, coffee and restaurants the author tried himself
+    - `japan` (English): prices and opening hours only, not a source in step 2
+
+    A mention in one of the first four counts as one source in step 2, never as the "one strong
+    local one". Skip posts with promo codes, affiliate links or «реклама». Match a place by its
+    Japanese name or address before counting the mention: names spelled in Russian are easy to
+    mix up.
 - **South Korea:** Naver Map reviews and Naver blogs (fetch `m.blog.naver.com/...` when the
   desktop page won't load), Kakao Map ratings, Blue Ribbon Survey (블루리본 서베이). Naver blogs are
   full of sponsored posts: 협찬, 체험단, 원고료, «제공받아» mean paid and don't count as a source.

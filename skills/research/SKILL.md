@@ -115,9 +115,12 @@ Every research pass covers these, per category:
     the second source a place needs in step 2.
 - **Telegram channels**, for every city: find local food and city channels with
   `site:t.me <city> <category>` (and the same in the local language), then read recent posts
-  through the public web preview `https://t.me/s/<channel>` with `WebFetch` (no login). If a
-  preview won't load, work from the snippets and don't retry it. A local author with a track
-  record counts like local press; a channel that's mostly paid posts («реклама», `#ad`, promo
+  through the public web preview `https://t.me/s/<channel>` with `WebFetch` (no login). Search a
+  channel's older posts too, with `https://t.me/s/<channel>?q=<word>` (URL-encoded, one word or
+  short phrase in the channel's language: the category, a dish, the neighbourhood or a place
+  name), and check each post's date: an old post needs a current sign that the place is still
+  open and as good. If a preview won't load, work from the snippets and don't retry it. A local
+  author with a track record counts like local press; a channel that's mostly paid posts («реклама», `#ad`, promo
   codes, "partner") doesn't count as a source in step 2. Telegram weighs most where it's the main local food
   medium (Russian-speaking cities and the rest of the CIS, Israel, Iran…) and least where Reddit
   and local press are rich.
